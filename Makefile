@@ -33,7 +33,7 @@ INITRD  := $(OUT)/initramfs.cpio.gz
 IMAGE   := $(OUT)/novaos.img
 ISO     := $(OUT)/novaos.iso
 
-.PHONY: all kernel busybox rootfs rootfs-quick initramfs image iso run run-iso test verify-iso verify-boot check-env check clean distclean help deps desktop
+.PHONY: all kernel busybox rootfs rootfs-quick initramfs image iso run run-iso test verify-iso verify-boot check-env check clean distclean help deps desktop desktop-full desktop-check
 
 # --- Main target: clean build includes kernel --------------------------------
 # Sequential to ensure kernel modules are present before rootfs is assembled.
@@ -121,9 +121,13 @@ distclean: clean
 	rm -rf out build
 	@echo "Distclean done."
 
-# P4: NOVA Desktop — optional graphical overlay
+# P4: NOVA Desktop — optional graphical overlay (P4.1: overlay or --full bundle)
 desktop: rootfs
 	./desktop/build-desktop.sh
+desktop-full: rootfs
+	./desktop/build-desktop.sh --full
+desktop-check:
+	./desktop/build-desktop.sh --check
 
 help:
 	@echo "NovaOS targets:"
