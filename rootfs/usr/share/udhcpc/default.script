@@ -1,0 +1,22 @@
+#!/bin/sh
+# NovaOS udhcpc lease script — applied on DHCP lease events.
+# Variables provided by udhcpc: interface, ip, subnet, router, dns, lease
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+case "$1" in
+    renew|bound)
+        ip addr add "$ip/$subnet" dev "$interface" 2>/dev/null
+        ip link set "$interface" up
+        if [ -n "$router" ]; then
+            ip route add default via "$router" dev "$interface" 2>/dev/null
+        fi
+        if [ -n "$dns" ]; then
+            : > /etc/resolv.conf
+            for ns in $dns; do echo "nameserver $ns" >> /etc/resolv.conf; done
+        fi
+        ;;
+    deconfig)
+        ip addr flush dev "$interface" 2>/dev/null
+        ;;
+esac
+exit 0

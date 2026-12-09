@@ -1,0 +1,74 @@
+#!/bin/sh
+# nova-install — install NovaOS from the live system onto a disk.
+#
+# WARNING: this erases the target disk. You must type the disk name
+# (e.g. sda) to confirm. Run from a live NovaOS session.
+#
+# Usage: nova-install [disk]      e.g. nova-install sda
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+DISK="${1:-}"
+[ "$(id -u)" = "0" ] || { echo "nova-install: run as root"; exit 1; }
+[ -n "$DISK" ] || { echo "Usage: nova-install <disk>   (e.g. nova-install sda)"; exit 1; }
+[ -b "/dev/$DISK" ] || { echo "nova-install: /dev/$DISK is not a block device"; exit 1; }
+
+echo "=============================================================="
+echo " NovaOS installer"
+echo " Target disk : /dev/$DISK   (ALL DATA ON IT WILL BE ERASED)"
+echo "=============================================================="
+echo "Type the disk name ($DISK) to continue, or Ctrl+C to abort."
+read -r confirm
+[ "$confirm" = "$DISK" ] || { echo "Aborted."; exit 1; }
+
+MNT=/mnt/novaos-install
+mkdir -p "$MNT"
+
+echo "==> Partitioning /dev/$DISK (BIOS/MBR layout: 512M EFI-ish + root)..."
+# Simple MBR layout: p1 = 512M boot, p2 = rest root.
+printf 'o\nn\np\n1\n\n+512M\nn\np\n2\n\n\nw\n' | fdisk "/dev/$DISK" || exit 1
+partprobe "/dev/$DISK" 2>/dev/null; sleep 1
+
+echo "==> Formatting partitions..."
+mkfs.ext4 -F "/dev/${DISK}1" || exit 1
+mkfs.ext4 -F "/dev/${DISK}2" || exit 1
+
+echo "==> Mounting root partition..."
+mount "/dev/${DISK}2" "$MNT" || exit 1
+mkdir -p "$MNT/boot"
+mount "/dev/${DISK}1" "$MNT/boot" || exit 1
+
+echo "==> Copying system files..."
+# Copy everything except virtual filesystems and the install mount itself.
+for d in bin sbin etc lib lib64 usr var home root boot; do
+    [ -e "/$d" ] && cp -a "/$d" "$MNT/" 2>/dev/null
+done
+mkdir -p "$MNT/proc" "$MNT/sys" "$MNT/dev" "$MNT/run" "$MNT/tmp" "$MNT/mnt"
+
+echo "==> Writing /etc/fstab for the installed system..."
+cat > "$MNT/etc/fstab" <<EOF
+/dev/${DISK}1 /boot ext4 defaults 0 2
+/dev/${DISK}2 / ext4 defaults 0 1
+proc /proc proc defaults 0 0
+sysfs /sys sysfs defaults 0 0
+devtmpfs /dev devtmpfs defaults 0 0
+devpts /dev/pts devpts defaults 0 0
+tmpfs /run tmpfs defaults 0 0
+tmpfs /dev/shm tmpfs defaults 0 0
+EOF
+
+echo "==> Installing bootloader (GRUB)..."
+if command -v grub-install >/dev/null 2>&1; then
+    grub-install --boot-directory="$MNT/boot" "/dev/$DISK" || \
+    echo "NOTE: grub-install failed — install GRUB manually (see docs/INSTALLING.md)."
+    grub-mkconfig -o "$MNT/boot/grub/grub.cfg" 2>/dev/null
+else
+    echo "NOTE: grub-install not found. Copy boot files manually:"
+    echo "  cp /boot/vmlinuz /boot/initramfs.cpio.gz $MNT/boot/"
+    echo "  (see docs/INSTALLING.md for GRUB setup)"
+fi
+
+sync
+umount "$MNT/boot" 2>/dev/null
+umount "$MNT" 2>/dev/null
+echo ""
+echo "NovaOS installed to /dev/$DISK. You can now reboot into it."

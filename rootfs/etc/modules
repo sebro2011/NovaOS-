@@ -1,0 +1,5 @@
+# NovaOS /etc/modules — kernel modules loaded at boot by rcS (one per line)
+# Most drivers are built into the kernel; add modules here if you rebuild
+# the kernel with CONFIG_*=m. Examples:
+# snd-hda-intel
+# ath9k

@@ -1,0 +1,18 @@
+# NovaOS build outputs
+build/
+out/
+*.img
+*.iso
+*.tar.gz
+*.cpio.gz
+
+# Kernel / BusyBox sources (downloaded by build scripts)
+kernel/linux-*/
+busybox/busybox-*/
+
+# Editor / OS noise
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/

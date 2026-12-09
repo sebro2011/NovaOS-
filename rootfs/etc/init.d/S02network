@@ -1,0 +1,37 @@
+#!/bin/sh
+# NovaOS S02network — bring up the network with DHCP (BusyBox udhcpc)
+# Interface to configure: first non-loopback interface found in /sys/class/net.
+# Override by setting NOVA_IFACE in /etc/default/network.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+[ -f /etc/default/network ] && . /etc/default/network
+IFACE="${NOVA_IFACE:-}"
+
+find_iface() {
+    for i in /sys/class/net/*; do
+        n=$(basename "$i")
+        [ "$n" = "lo" ] && continue
+        echo "$n"; return 0
+    done
+    return 1
+}
+
+case "$1" in
+    start)
+        [ -z "$IFACE" ] && IFACE=$(find_iface)
+        if [ -z "$IFACE" ]; then
+            echo "NovaOS: no network interface found, skipping DHCP."
+            exit 0
+        fi
+        mkdir -p /var/run /var/lib/dhcp
+        ip link set "$IFACE" up 2>/dev/null
+        udhcpc -i "$IFACE" -s /usr/share/udhcpc/default.script \
+               -p "/var/run/udhcpc.$IFACE.pid" -b -q 2>/dev/null \
+            && echo "NovaOS: network up on $IFACE (DHCP)."
+        ;;
+    stop)
+        [ -n "$IFACE" ] && kill "$(cat /var/run/udhcpc.$IFACE.pid 2>/dev/null)" 2>/dev/null
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

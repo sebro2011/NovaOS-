@@ -1,0 +1,32 @@
+#!/bin/sh
+# nova-update — update NovaOS from a rootfs tarball.
+# Usage: nova-update <rootfs.tar.gz | URL>
+# Extracts the new system over / (your /home and /etc/hostname are kept
+# by backing them up first). Reboot afterwards.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+src="$1"
+[ -n "$src" ] || { echo "Usage: nova-update <rootfs.tar.gz|URL>"; exit 1; }
+[ "$(id -u)" = "0" ] || { echo "nova-update: run as root"; exit 1; }
+
+case "$src" in
+    http://*|https://*)
+        wget -O /tmp/novaos-update.tar.gz "$src" || exit 1
+        tarball=/tmp/novaos-update.tar.gz ;;
+    *) tarball="$src"; [ -f "$tarball" ] || { echo "no such file: $tarball"; exit 1; } ;;
+esac
+
+echo "Backing up /home and hostname..."
+mkdir -p /root/nova-backup
+cp -a /home /root/nova-backup/ 2>/dev/null
+cp -a /etc/hostname /root/nova-backup/ 2>/dev/null
+
+echo "Extracting update..."
+tar xzf "$tarball" -C / 2>/dev/null || tar xf "$tarball" -C /
+
+echo "Restoring /home..."
+cp -a /root/nova-backup/home/. /home/ 2>/dev/null
+cp -a /root/nova-backup/hostname /etc/hostname 2>/dev/null
+rm -rf /root/nova-backup
+
+echo "Update complete. Reboot to run the new system."

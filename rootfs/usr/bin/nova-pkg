@@ -1,0 +1,105 @@
+#!/bin/sh
+# nova-pkg — NovaOS package manager.
+#
+# A NovaOS package is a .tar.gz containing:
+#   control          Package, Version, Depends, Description (one per line)
+#   files/           the files to install, paths relative to /
+#   postinstall      optional script run after install (sh)
+#   preremove        optional script run before remove (sh)
+#
+# Usage:
+#   nova-pkg install <package.tar.gz | URL>
+#   nova-pkg remove  <package-name>
+#   nova-pkg list
+#   nova-pkg info    <package-name>
+#   nova-pkg build   <package-dir>   (create a package from a directory)
+#
+# Installed-package database: /var/lib/nova-pkg/
+
+set -e
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+DB=/var/lib/nova-pkg
+mkdir -p "$DB" /tmp/nova-pkg
+
+die() { echo "nova-pkg: $*" >&2; exit 1; }
+
+ctrl_get() { # $1=file $2=key
+    grep "^$2:" "$1" 2>/dev/null | head -1 | cut -d: -f2- | sed 's/^ *//'
+}
+
+cmd_install() {
+    src="$1"; [ -n "$src" ] || die "usage: nova-pkg install <package.tar.gz|URL>"
+    case "$src" in
+        http://*|https://*)
+            echo "Downloading $src ..."
+            wget -O /tmp/nova-pkg/pkg.tar.gz "$src" || die "download failed"
+            pkg=/tmp/nova-pkg/pkg.tar.gz ;;
+        *) pkg="$src"; [ -f "$pkg" ] || die "no such file: $pkg" ;;
+    esac
+
+    rm -rf /tmp/nova-pkg/x; mkdir -p /tmp/nova-pkg/x
+    tar xzf "$pkg" -C /tmp/nova-pkg/x || die "not a valid package"
+    [ -f /tmp/nova-pkg/x/control ] || die "package has no control file"
+
+    name=$(ctrl_get /tmp/nova-pkg/x/control Package)
+    ver=$(ctrl_get /tmp/nova-pkg/x/control Version)
+    [ -n "$name" ] || die "control file missing Package:"
+    echo "Installing $name $ver ..."
+
+    if [ -f /tmp/nova-pkg/x/preremove ]; then sh /tmp/nova-pkg/x/preremove; fi
+    [ -d /tmp/nova-pkg/x/files ] && (cd /tmp/nova-pkg/x/files && tar cf - .) | (cd / && tar xf -)
+    cp /tmp/nova-pkg/x/control "$DB/$name.control"
+    [ -f /tmp/nova-pkg/x/postinstall ] && sh /tmp/nova-pkg/x/postinstall
+    echo "Installed $name $ver."
+}
+
+cmd_remove() {
+    name="$1"; [ -n "$name" ] || die "usage: nova-pkg remove <package>"
+    [ -f "$DB/$name.control" ] || die "package not installed: $name"
+    # Removal deletes files listed in the package's file manifest.
+    if [ -f "$DB/$name.files" ]; then
+        while read -r f; do rm -rf "/$f"; done < "$DB/$name.files"
+    fi
+    rm -f "$DB/$name.control" "$DB/$name.files"
+    echo "Removed $name."
+}
+
+cmd_list() {
+    for c in "$DB"/*.control; do
+        [ -f "$c" ] || continue
+        echo "$(ctrl_get "$c" Package) $(ctrl_get "$c" Version) - $(ctrl_get "$c" Description)"
+    done
+}
+
+cmd_info() {
+    name="$1"; [ -n "$name" ] || die "usage: nova-pkg info <package>"
+    [ -f "$DB/$name.control" ] || die "package not installed: $name"
+    cat "$DB/$name.control"
+}
+
+cmd_build() {
+    dir="$1"; [ -n "$dir" ] || die "usage: nova-pkg build <package-dir>"
+    [ -f "$dir/control" ] || die "no control file in $dir"
+    name=$(ctrl_get "$dir/control" Package)
+    ver=$(ctrl_get "$dir/control" Version)
+    [ -n "$name" ] && [ -n "$ver" ] || die "control needs Package: and Version:"
+    out="$name-$ver.tar.gz"
+    tar czf "$out" -C "$dir" . && echo "Built $out"
+}
+
+case "$1" in
+    install) cmd_install "$2" ;;
+    remove|uninstall) cmd_remove "$2" ;;
+    list|ls) cmd_list ;;
+    info) cmd_info "$2" ;;
+    build) cmd_build "$2" ;;
+    *) cat <<'EOF'
+Usage: nova-pkg <command> [args]
+  install <package.tar.gz|URL>   install a package
+  remove  <package>              remove an installed package
+  list                           list installed packages
+  info    <package>              show package details
+  build   <package-dir>          build a package from a directory
+EOF
+    ;;
+esac

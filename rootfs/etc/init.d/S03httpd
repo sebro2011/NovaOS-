@@ -1,0 +1,21 @@
+#!/bin/sh
+# NovaOS S03httpd — tiny web server (BusyBox httpd) serving /usr/share/www
+# on port 80. Disable by removing this file or renaming it without the S prefix.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+DOCROOT=/usr/share/www
+PORT=80
+
+case "$1" in
+    start)
+        if [ -d "$DOCROOT" ]; then
+            httpd -p "$PORT" -h "$DOCROOT"
+            echo "NovaOS: web server on port $PORT (docroot $DOCROOT)."
+        fi
+        ;;
+    stop)
+        killall httpd 2>/dev/null
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

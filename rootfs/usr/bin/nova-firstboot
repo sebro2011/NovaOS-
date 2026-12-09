@@ -1,0 +1,40 @@
+#!/bin/sh
+# nova-firstboot — one-time setup, run by rcS on every boot until it
+# creates /var/lib/nova/.firstboot-done. Safe to run manually.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+FLAG=/var/lib/nova/.firstboot-done
+[ -f "$FLAG" ] && exit 0
+
+mkdir -p /var/lib/nova /home/nova /root
+
+# Default home skeleton for the 'nova' user.
+if [ ! -f /home/nova/.profile ]; then
+    cp /etc/profile /home/nova/.profile 2>/dev/null
+    chown 1000:1000 /home/nova/.profile 2>/dev/null
+fi
+chown 1000:1000 /home/nova 2>/dev/null
+chmod 755 /home/nova 2>/dev/null
+
+# Friendly welcome file in the user's home.
+if [ ! -f /home/nova/WELCOME.txt ]; then
+    cat > /home/nova/WELCOME.txt <<'EOF'
+Welcome to NovaOS!
+
+Quick start:
+  nova-fetch     system information
+  nova-pkg       manage packages (nova-pkg list / install / remove)
+  nova-install   install NovaOS onto a disk
+  ls /usr/bin    see all NovaOS tools
+
+Default accounts:
+  root / root        (full control)
+  nova / nova        (normal user, sudo-less)
+
+Change passwords with: passwd
+EOF
+    chown 1000:1000 /home/nova/WELCOME.txt 2>/dev/null
+fi
+
+touch "$FLAG"
+echo "NovaOS: first-boot setup complete."

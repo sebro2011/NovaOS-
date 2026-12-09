@@ -1,0 +1,19 @@
+# NovaOS /etc/profile — read by the login shell (/bin/sh)
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export EDITOR=vi
+export PAGER=more
+export LANG=C.UTF-8
+export PS1='\u@\h:\w\$ '
+export HISTFILE=~/.sh_history
+export HISTSIZE=1000
+
+alias ll='ls -l'
+alias la='ls -la'
+alias l='ls -CF'
+alias ..='cd ..'
+alias grep='grep --color=auto'
+
+# Show the NovaOS banner once per login (delete ~/.nofetch to re-enable).
+if [ -x /usr/bin/nova-fetch ] && [ ! -f ~/.nofetch ]; then
+    nova-fetch
+fi
