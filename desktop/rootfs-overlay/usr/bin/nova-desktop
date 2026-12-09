@@ -1,0 +1,51 @@
+#!/bin/sh
+# nova-desktop — NOVA Desktop launcher for NovaOS
+# Usage: nova-desktop [--help] [--check]
+# Starts X via xinit + .xinitrc (JWM). Safe to run from tty1.
+set -e
+if [ "$1" = "--help" ]; then
+    cat <<'EOF'
+NOVA Desktop 0.1.0-alpha — Lightweight graphical environment for NovaOS
+Usage: nova-desktop
+  Starts Xorg with JWM (or fallback WM) via ~/.xinitrc
+  Requires: Xorg + JWM installed (make desktop or apt install xorg jwm)
+  Exit: Menu -> Logout or Alt+F4 on desktop
+Check: nova-desktop --check
+EOF
+    exit 0
+fi
+if [ "$1" = "--check" ]; then
+    echo "NOVA Desktop check"
+    for cmd in Xorg xinit jwm; do
+        if command -v "$cmd" >/dev/null 2>&1; then echo "  OK $cmd: $(command -v $cmd)"; else echo "  MISSING $cmd"; fi
+    done
+    if [ -f /usr/share/nova-desktop/wallpaper.png ]; then echo "  OK wallpaper"; else echo "  MISSING wallpaper"; fi
+    if [ -f "$HOME/.xinitrc" ]; then echo "  OK ~/.xinitrc"; else echo "  MISSING ~/.xinitrc (copy from /etc/skel?)"; fi
+    exit 0
+fi
+
+# Must not be root for X (warn)
+if [ "$(id -u)" = "0" ]; then
+    echo "Warning: running desktop as root is not recommended. Use 'nova' user."
+    echo "Continue anyway? [y/N]"
+    read -r ans
+    [ "$ans" = "y" ] || [ "$ans" = "Y" ] || exit 1
+fi
+
+# Check X present
+if ! command -v xinit >/dev/null 2>&1; then
+    echo "ERROR: xinit not found. Install desktop: sudo apt install xorg jwm"
+    echo "       Or on NovaOS live: make desktop (host) then make iso"
+    exit 1
+fi
+if [ ! -f "$HOME/.xinitrc" ] && [ -f "/etc/skel/.xinitrc" ]; then
+    cp /etc/skel/.xinitrc "$HOME/.xinitrc"
+fi
+
+echo "Starting NOVA Desktop (JWM)..."
+# Use startx if available, else xinit
+if command -v startx >/dev/null 2>&1; then
+    exec startx -- -nolisten tcp
+else
+    exec xinit -- -nolisten tcp
+fi

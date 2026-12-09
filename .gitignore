@@ -6,6 +6,10 @@ out/
 *.tar.gz
 *.cpio.gz
 
+# Desktop full bundle cache
+build/desktop-debs/
+build/efi-tmp/
+
 # Kernel / BusyBox sources (downloaded by build scripts)
 kernel/linux-*/
 busybox/busybox-*/
@@ -16,3 +20,7 @@ busybox/busybox-*/
 .DS_Store
 .idea/
 .vscode/
+
+# Local env
+.env
+*.log

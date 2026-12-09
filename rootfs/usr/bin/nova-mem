@@ -1,0 +1,33 @@
+#!/bin/sh
+# nova-mem — NovaOS memory info + management helper
+# Usage: nova-mem [info|swap-on|swap-off|zram-on|top]
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+case "$1" in
+    ""|info)
+        echo "=== NovaOS Memory ==="
+        free -h 2>/dev/null || free
+        echo ""
+        echo "--- /proc/meminfo (top 10) ---"
+        head -15 /proc/meminfo
+        echo ""
+        echo "--- swap ---"
+        swapon --show 2>/dev/null || cat /proc/swaps || echo "no swap"
+        echo ""
+        echo "--- vm sysctl ---"
+        sysctl vm.swappiness vm.min_free_kbytes 2>/dev/null || cat /proc/sys/vm/swappiness
+        ;;
+    swap-on)
+        if [ ! -f /swapfile ]; then
+            echo "Creating /swapfile 512M..."
+            dd if=/dev/zero of=/swapfile bs=1M count=512 status=none
+            chmod 600 /swapfile; mkswap /swapfile
+        fi
+        swapon /swapfile && echo "swap on"
+        ;;
+    swap-off) swapoff -a && echo "swap off" ;;
+    zram-on)
+        echo 268435456 > /sys/block/zram0/disksize 2>/dev/null && mkswap /dev/zram0 && swapon /dev/zram0 && echo "zram on" || echo "zram failed (kernel CONFIG_ZRAM?)" 
+        ;;
+    top) top -b -n 1 | head -30 ;;
+    *) echo "Usage: nova-mem [info|swap-on|swap-off|zram-on|top]"; exit 1 ;;
+esac

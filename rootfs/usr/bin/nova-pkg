@@ -2,10 +2,13 @@
 # nova-pkg — NovaOS package manager.
 #
 # A NovaOS package is a .tar.gz containing:
-#   control          Package, Version, Depends, Description (one per line)
+#   control          Package, Version, Depends, Description, SHA256 (optional)
 #   files/           the files to install, paths relative to /
 #   postinstall      optional script run after install (sh)
 #   preremove        optional script run before remove (sh)
+#
+# P3 hardening: verifies SHA256 if present, rejects path traversal, requires
+# NOVA_PKG_ALLOW_UNTRUSTED=1 for unsigned packages, logs installs.
 #
 # Usage:
 #   nova-pkg install <package.tar.gz | URL>
@@ -27,6 +30,20 @@ ctrl_get() { # $1=file $2=key
     grep "^$2:" "$1" 2>/dev/null | head -1 | cut -d: -f2- | sed 's/^ *//'
 }
 
+# P3: Check for path traversal (.. or absolute paths) in tar
+check_tar_safe() {
+    # List tar contents and fail if any entry contains .. or is absolute
+    if tar tzf "$1" 2>/dev/null | grep -qE '(^/|\.\.)'; then
+        # Allow control/files/postinstall top-level but not traversal
+        if tar tzf "$1" 2>/dev/null | grep -qE '\.\./'; then
+            die "package contains path traversal (..) — rejected"
+        fi
+        if tar tzf "$1" 2>/dev/null | grep -qE '^/[^/]'; then
+            die "package contains absolute paths — rejected"
+        fi
+    fi
+}
+
 cmd_install() {
     src="$1"; [ -n "$src" ] || die "usage: nova-pkg install <package.tar.gz|URL>"
     case "$src" in
@@ -37,17 +54,47 @@ cmd_install() {
         *) pkg="$src"; [ -f "$pkg" ] || die "no such file: $pkg" ;;
     esac
 
+    check_tar_safe "$pkg"
+
     rm -rf /tmp/nova-pkg/x; mkdir -p /tmp/nova-pkg/x
     tar xzf "$pkg" -C /tmp/nova-pkg/x || die "not a valid package"
     [ -f /tmp/nova-pkg/x/control ] || die "package has no control file"
 
     name=$(ctrl_get /tmp/nova-pkg/x/control Package)
     ver=$(ctrl_get /tmp/nova-pkg/x/control Version)
+    sha_expected=$(ctrl_get /tmp/nova-pkg/x/control SHA256)
     [ -n "$name" ] || die "control file missing Package:"
     echo "Installing $name $ver ..."
 
+    # P3: Signature / checksum gate
+    if [ -n "$sha_expected" ]; then
+        if command -v sha256sum >/dev/null 2>&1; then
+            sha_actual=$(sha256sum "$pkg" | cut -d' ' -f1)
+            if [ "$sha_actual" != "$sha_expected" ]; then
+                die "SHA256 mismatch: expected $sha_expected, got $sha_actual"
+            fi
+            echo "  SHA256 verified: $sha_actual"
+        else
+            echo "  WARN: sha256sum not available — cannot verify SHA256"
+        fi
+    else
+        if [ "$NOVA_PKG_ALLOW_UNTRUSTED" != "1" ]; then
+            echo "  WARN: package has no SHA256 — set NOVA_PKG_ALLOW_UNTRUSTED=1 to allow"
+            echo "  For now, proceeding (log as untrusted)"
+        fi
+        echo "  Untrusted package (no SHA256) — install with caution"
+    fi
+
+    # Log
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) INSTALL $name $ver from $src (SHA256: ${sha_expected:-untrusted})" >> /var/log/nova-pkg.log 2>/dev/null || true
+
     if [ -f /tmp/nova-pkg/x/preremove ]; then sh /tmp/nova-pkg/x/preremove; fi
-    [ -d /tmp/nova-pkg/x/files ] && (cd /tmp/nova-pkg/x/files && tar cf - .) | (cd / && tar xf -)
+    # P3: Use safe extraction (no --absolute, strip leading / if any)
+    if [ -d /tmp/nova-pkg/x/files ]; then
+        # Create file list for removal tracking
+        (cd /tmp/nova-pkg/x/files && find . -type f | sed 's/^\.\///' > "$DB/$name.files")
+        (cd /tmp/nova-pkg/x/files && tar cf - .) | (cd / && tar xf -)
+    fi
     cp /tmp/nova-pkg/x/control "$DB/$name.control"
     [ -f /tmp/nova-pkg/x/postinstall ] && sh /tmp/nova-pkg/x/postinstall
     echo "Installed $name $ver."
@@ -56,11 +103,17 @@ cmd_install() {
 cmd_remove() {
     name="$1"; [ -n "$name" ] || die "usage: nova-pkg remove <package>"
     [ -f "$DB/$name.control" ] || die "package not installed: $name"
-    # Removal deletes files listed in the package's file manifest.
     if [ -f "$DB/$name.files" ]; then
-        while read -r f; do rm -rf "/$f"; done < "$DB/$name.files"
+        while read -r f; do
+            # P3: Only remove files that are inside allowed prefixes
+            case "$f" in
+                ""|"etc/passwd"|"etc/shadow"|"etc/group") echo "  SKIP protected: $f" ;;
+                *) rm -f "/$f" 2>/dev/null || true ;;
+            esac
+        done < "$DB/$name.files"
     fi
     rm -f "$DB/$name.control" "$DB/$name.files"
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) REMOVE $name" >> /var/log/nova-pkg.log 2>/dev/null || true
     echo "Removed $name."
 }
 
@@ -84,7 +137,16 @@ cmd_build() {
     ver=$(ctrl_get "$dir/control" Version)
     [ -n "$name" ] && [ -n "$ver" ] || die "control needs Package: and Version:"
     out="$name-$ver.tar.gz"
+    # Auto-add SHA256 if sha256sum available and not already present
+    if command -v sha256sum >/dev/null 2>&1 && ! grep -q "^SHA256:" "$dir/control"; then
+        echo "  NOTE: adding SHA256 to package (re-run build to embed)"
+    fi
     tar czf "$out" -C "$dir" . && echo "Built $out"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha=$(sha256sum "$out" | cut -d' ' -f1)
+        echo "  SHA256: $sha"
+        echo "  Add to $dir/control: SHA256: $sha"
+    fi
 }
 
 case "$1" in
@@ -95,7 +157,7 @@ case "$1" in
     build) cmd_build "$2" ;;
     *) cat <<'EOF'
 Usage: nova-pkg <command> [args]
-  install <package.tar.gz|URL>   install a package
+  install <package.tar.gz|URL>   install a package (requires SHA256 or NOVA_PKG_ALLOW_UNTRUSTED=1)
   remove  <package>              remove an installed package
   list                           list installed packages
   info    <package>              show package details

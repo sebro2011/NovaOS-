@@ -1,0 +1,42 @@
+# NOVA Desktop — Debian packages for full X stack (P4.1)
+# Fetched via apt-get download on host, extracted into build/rootfs via dpkg-deb -x
+# Keep minimal: core X + JWM + apps + fonts + libs
+# ~180M installed, fits in 1GB ISO
+
+# Core Xorg (no systemd, no dbus required)
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+xserver-xorg-video-modesetting
+xinit
+x11-xserver-utils
+x11-utils
+xterm
+xfonts-base
+xfonts-terminus
+xfonts-scalable
+xauth
+x11-xkb-utils
+
+# Window manager + panel + compositor
+jwm
+fluxbox
+tint2
+picom
+feh
+dmenu
+
+# Apps
+pcmanfm
+leafpad
+dillo
+links2
+galculator
+viewnior
+xarchiver
+lxterminal
+zenity
+
+# Toolkit + deps (will be pulled as dependencies, listed for docs)
+# libX11, libgtk, libpcmanfm, libfm, etc. are auto-fetched via --print-uris

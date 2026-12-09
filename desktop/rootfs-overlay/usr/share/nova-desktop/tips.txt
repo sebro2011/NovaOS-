@@ -1,0 +1,13 @@
+NOVA Desktop Tips (P4)
+====================
+- Start desktop: nova-desktop (from tty, as nova user)
+- Check components: nova-desktop --check
+- Panel: NOVA button -> apps, clock on right
+- Wallpaper: feh --bg-scale /usr/share/nova-desktop/wallpaper.png
+- Terminal: nova-terminal or xterm
+- Files: nova-files or pcmanfm
+- Browser: nova-browser or dillo
+- Settings: nova-settings
+- Logout: JWM menu -> Logout
+- Auto-start desktop on boot: touch /var/lib/nova/desktop-autostart (as root)
+- Full bundle build: ./desktop/build-desktop.sh --full (needs apt, ~180M)

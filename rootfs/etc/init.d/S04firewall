@@ -1,0 +1,20 @@
+#!/bin/sh
+# NovaOS S04firewall — load iptables rules if present (P3 hardening)
+# No-op if iptables not built (keeps tiny build compatible)
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+case "$1" in
+    start)
+        if command -v iptables-restore >/dev/null 2>&1 && [ -f /etc/iptables.rules ]; then
+            iptables-restore < /etc/iptables.rules 2>/dev/null && echo "NovaOS: firewall loaded (iptables.rules)." || echo "NovaOS: firewall failed to load — check iptables."
+        elif command -v iptables >/dev/null 2>&1 && [ -f /etc/iptables.rules ]; then
+            # Minimal fallback: allow established, drop rest (if iptables-restore missing)
+            echo "NovaOS: firewall (iptables-restore not found, skipping detailed rules)."
+        else
+            echo "NovaOS: firewall skipped (iptables not present, tiny build)."
+        fi
+        ;;
+    stop)
+        if command -v iptables >/dev/null 2>&1; then iptables -F 2>/dev/null; echo "NovaOS: firewall flushed."; fi
+        ;;
+    *) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

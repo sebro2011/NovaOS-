@@ -1,6 +1,7 @@
 #!/bin/sh
 # nova-firstboot — one-time setup, run by rcS on every boot until it
 # creates /var/lib/nova/.firstboot-done. Safe to run manually.
+# P3: now warns about default passwords and creates security notice.
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 
 FLAG=/var/lib/nova/.firstboot-done
@@ -16,7 +17,7 @@ fi
 chown 1000:1000 /home/nova 2>/dev/null
 chmod 755 /home/nova 2>/dev/null
 
-# Friendly welcome file in the user's home.
+# Friendly welcome file in the user's home (with security warning).
 if [ ! -f /home/nova/WELCOME.txt ]; then
     cat > /home/nova/WELCOME.txt <<'EOF'
 Welcome to NovaOS!
@@ -31,9 +32,27 @@ Default accounts:
   root / root        (full control)
   nova / nova        (normal user, sudo-less)
 
-Change passwords with: passwd
+SECURITY: Default passwords are active! Change them NOW:
+  passwd             # change root password
+  passwd nova        # change nova password
+  Or run: nova-useradd <user>
+
+See /etc/nova-security-notice for details.
 EOF
     chown 1000:1000 /home/nova/WELCOME.txt 2>/dev/null
+fi
+
+# P3: Security notice if default passwords still present (check shadow hashes)
+if grep -q 'novaosroot' /etc/shadow 2>/dev/null || grep -q 'novaosuser' /etc/shadow 2>/dev/null; then
+    cat > /etc/nova-security-notice <<'EOF'
+SECURITY NOTICE: Default passwords are in use!
+  root:root and nova:nova are well-known and must be changed.
+  Run: passwd && passwd nova
+  Auto-login on tty1 is enabled for live ISO convenience.
+  Installed systems should disable it: edit /etc/inittab (remove "-f root").
+EOF
+    echo "NovaOS: SECURITY — default passwords active! Run 'passwd' to change."
+    echo "         See /etc/nova-security-notice and /home/nova/WELCOME.txt"
 fi
 
 touch "$FLAG"

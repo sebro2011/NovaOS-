@@ -1,0 +1,30 @@
+#!/bin/sh
+# NovaOS S06memory — memory management (swap + zram + tmpfs tuning)
+# Handles: zram (compressed RAM), swapfile, swappiness
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+case "$1" in
+    start)
+        echo "NovaOS: memory setup..."
+        # zram: 256M compressed RAM (if kernel supports CONFIG_ZRAM)
+        if [ -e /sys/block/zram0/disksize ] && command -v mkswap >/dev/null 2>&1; then
+            echo 268435456 > /sys/block/zram0/disksize 2>/dev/null
+            mkswap /dev/zram0 2>/dev/null && swapon /dev/zram0 -p 100 2>/dev/null \
+                && echo "NovaOS: zram0 256M enabled (lz4)"
+        fi
+        # swapfile: if /swapfile exists (dd if=/dev/zero of=/swapfile bs=1M count=512; mkswap /swapfile)
+        if [ -f /swapfile ]; then
+            swapon /swapfile 2>/dev/null && echo "NovaOS: swapfile enabled"
+        fi
+        # swap partition (installer may create /dev/sda3)
+        for dev in /dev/sda3 /dev/vda3 /dev/nvme0n1p3; do
+            if [ -b "$dev" ]; then swapon "$dev" 2>/dev/null && echo "NovaOS: swap $dev enabled" && break; fi
+        done
+        # Show memory
+        free -m 2>/dev/null | head -5
+        ;;
+    stop)
+        swapoff -a 2>/dev/null
+        echo "NovaOS: memory stopped"
+        ;;
+    *) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

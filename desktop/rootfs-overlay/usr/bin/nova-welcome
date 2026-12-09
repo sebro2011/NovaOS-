@@ -1,0 +1,10 @@
+#!/bin/sh
+# NOVA Welcome — first-run greeting for NOVA Desktop (zenity/xterm)
+if command -v zenity >/dev/null 2>&1; then
+    zenity --info --title="Welcome to NOVA Desktop" --width=500 --text="Welcome to NOVA Desktop 0.1.0 (P4)!\n\nThis is the first lightweight graphical environment for NovaOS.\n\nQuick tips:\n• Bottom panel: NOVA menu → Apps\n• Alt+F1: Terminal | Alt+Tab: Switch windows\n• Run nova-desktop --check to verify components\n\nEnjoy NOVA!" 2>/dev/null &
+else
+    echo "Welcome to NOVA Desktop 0.1.0!" | wall 2>/dev/null || echo "Welcome to NOVA Desktop!"
+fi
+# Only once
+mkdir -p ~/.config/nova
+touch ~/.config/nova/welcome-done

@@ -62,11 +62,18 @@ filesystems unmount, and the kernel halts/reboots.
 - **tinyconfig-based kernel.** Small attack surface and fast builds;
   `kernel/novaos.config` adds only what NovaOS needs.
 
+## Testing status (honest)
+
+* **QEMU BIOS:** verified (`make run` / `make run-iso` + `make verify-iso`)
+* **Bare-metal:** not independently verified by maintainer yet — community reports welcome
+* **Wi-Fi/GPU firmware:** not included (see `docs/HARDWARE.md`)
+
 ## Roadmap
 
-- [x] 0.1.0 — CLI OS: kernel, BusyBox, init, DHCP, web server, installer
-- [ ] Firmware blobs (Wi-Fi/GPU) via `linux-firmware` packaging
-- [ ] ARM64 (aarch64) port
-- [ ] Graphical desktop (framebuffer / X11 / Wayland)
+- [x] 0.1.0 — CLI OS: kernel, BusyBox, init, DHCP, web server, installer (QEMU verified)
+- [ ] 0.1.1 — Bare-metal test matrix + CI `make verify-iso`
+- [ ] 0.2.0 — Optional firmware blobs (Wi-Fi/GPU) via `linux-firmware` addon
+- [ ] 0.3.0 — ARM64 (aarch64) port
+- [ ] 0.4.0 — Graphical desktop (framebuffer / X11 / Wayland)
 - [ ] `nova-pkg` online repository + signed packages
-- [ ] UEFI + Secure Boot support
+- [ ] UEFI + Secure Boot support (currently requires Secure Boot OFF)
