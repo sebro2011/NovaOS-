@@ -38,15 +38,22 @@ QEMU vala test karanna: `make run-iso` (ISO) / `make run` (img)
 
 ### Step C — USB bootable hadanna (3 vidiyak)
 
-**Option 1: Script ekken (easiest)**
+**Option 1: Script ekken (easiest + safest)**
 ```bash
 lsblk -d -o NAME,SIZE,MODEL   # USB eka hoyanna, ex: sdb 7.5G
+# Dry-run to check safety (no write):
+sudo ./scripts/make-bootable-usb.sh --dry-run out/novaos.iso /dev/sdb
+# Actual write needs double confirmation:
 sudo ./scripts/make-bootable-usb.sh out/novaos.iso /dev/sdb
-# Confirm karanna sdb kiyala type karanna
+# Type: YES-ERASE-sdb  -> ENTER -> writes
 ```
 
-**Option 2: Linux manual (dd)**
+**Option 2: Linux manual (dd) — only if you know what you are doing**
 ```bash
+lsblk -d -o NAME,SIZE,MODEL,MOUNTPOINT  # confirm USB, NOT sda!
+# Safety: run dry-run first:
+sudo ./scripts/make-bootable-usb.sh --dry-run out/novaos.iso /dev/sdX
+# Then manual dd if you prefer:
 sudo dd if=out/novaos.iso of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 # sdX = USB (sdb, sdc...) - sda NEMEI! lsblk balala confirm karanna
@@ -59,6 +66,7 @@ sync
 3. Device: USB select, Boot selection: `out/novaos.iso` select
 4. Partition scheme: MBR, Target: BIOS or UEFI, File system: FAT32
 5. START -> DD mode (Rufus ahumadi) -> OK
+6. Verify: `make verify-iso` before burning is recommended
 
 ---
 
