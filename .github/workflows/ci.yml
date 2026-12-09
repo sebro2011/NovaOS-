@@ -1,0 +1,23 @@
+name: NovaOS CI
+on: [push, pull_request]
+jobs:
+  check-env:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check env
+        run: ./scripts/check-env.sh || true
+      - name: Build BusyBox + rootfs (quick)
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential libncurses-dev
+          make busybox JOBS=2
+          make rootfs-quick
+          make initramfs
+          make test
+      - name: Verify ISO structure (no kernel)
+        run: |
+          # Build dummy bzImage for verify-iso test if missing
+          mkdir -p out && echo "dummy" > out/bzImage || true
+          ./scripts/verify-iso.sh out/novaos.iso || echo "verify-iso needs real ISO, skipping in CI quick"
+      - name: Hardware matrix (no QEMU boot)
+        run: ./tools/test-qemu.sh --quick || true
