@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=NOVA Files
+Comment=File manager
+Exec=nova-files
+Icon=folder
+Terminal=false
+Type=Application
+Categories=System;FileManager;

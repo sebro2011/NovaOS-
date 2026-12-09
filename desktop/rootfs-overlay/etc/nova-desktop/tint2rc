@@ -1,0 +1,47 @@
+# NOVA Desktop — tint2 panel config (P4)
+panel_monitor = all
+panel_position = bottom center horizontal
+panel_size = 100% 30
+panel_margin = 0 0
+panel_padding = 4 2 4
+panel_background_id = 1
+wm_menu = 1
+panel_dock = 0
+panel_layer = top
+
+background_id = 1
+background_color = #0b1020 100
+border_width = 0
+
+taskbar_mode = single_desktop
+taskbar_padding = 2 2 2
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+
+task_icon = 1
+task_text = 1
+task_centered = 1
+task_maximum_size = 160 30
+task_padding = 6 2
+task_background_id = 2
+task_active_background_id = 3
+
+time1_format = %H:%M
+time2_format = %a %d %b
+clock_font = Sans 9
+clock_padding = 6 2
+clock_background_id = 0
+
+battery = 0
+network = 0
+
+tooltip_padding = 6 4
+tooltip_background_id = 1
+
+background_id = 2
+background_color = #16203c 100
+rounded = 4
+
+background_id = 3
+background_color = #1e3a5f 100
+rounded = 4

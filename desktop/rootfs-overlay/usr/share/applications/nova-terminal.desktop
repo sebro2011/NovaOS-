@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=NOVA Terminal
+Comment=Terminal emulator
+Exec=nova-terminal
+Icon=terminal
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
