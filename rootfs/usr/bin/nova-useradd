@@ -1,0 +1,22 @@
+#!/bin/sh
+# nova-useradd — create a user account with a home directory.
+# Usage: nova-useradd <username> [password]
+# Thin wrapper around BusyBox adduser + home skeleton setup.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+user="$1"
+[ -n "$user" ] || { echo "Usage: nova-useradd <username> [password]"; exit 1; }
+grep -q "^$user:" /etc/passwd && { echo "nova-useradd: user '$user' already exists"; exit 1; }
+
+adduser -D -s /bin/sh -h "/home/$user" "$user" || exit 1
+mkdir -p "/home/$user"
+cp /etc/profile "/home/$user/.profile" 2>/dev/null
+chown "$user" "/home/$user/.profile" 2>/dev/null
+chown "$user" "/home/$user" 2>/dev/null
+
+if [ -n "$2" ]; then
+    echo "$user:$2" | chpasswd 2>/dev/null || echo "$user:$2" | passwd "$user" 2>/dev/null
+    echo "Created user '$user' with the given password."
+else
+    echo "Created user '$user'. Set a password with: passwd $user"
+fi

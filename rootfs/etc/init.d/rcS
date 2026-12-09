@@ -1,0 +1,50 @@
+#!/bin/sh
+# NovaOS rcS — system initialization, run once at boot by BusyBox init
+# (see /etc/inittab: "::sysinit:/etc/init.d/rcS").
+#
+# Order: mount filesystems -> load modules -> hostname/sysctl ->
+#        start services (/etc/init.d/S*) -> first-boot setup.
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+echo "NovaOS: starting system initialization..."
+
+# --- Mount virtual filesystems -------------------------------------------
+# (Also listed in /etc/fstab; mount -a below covers the rest.)
+mount -t proc     proc     /proc     2>/dev/null
+mount -t sysfs    sysfs    /sys      2>/dev/null
+mount -t devtmpfs devtmpfs /dev      2>/dev/null
+mkdir -p /dev/pts /dev/shm /run
+mount -t devpts   devpts   /dev/pts  -o ptmxmode=0666 2>/dev/null
+mount -t tmpfs    tmpfs    /run      2>/dev/null
+mount -t tmpfs    tmpfs    /dev/shm  2>/dev/null
+mount -a 2>/dev/null
+
+# --- Kernel modules --------------------------------------------------------
+if [ -f /etc/modules ]; then
+    while read -r mod; do
+        case "$mod" in ''|'#'*) continue ;; esac
+        modprobe "$mod" 2>/dev/null
+    done < /etc/modules
+fi
+
+# --- Hostname + sysctl -----------------------------------------------------
+[ -f /etc/hostname ] && hostname "$(cat /etc/hostname)" 2>/dev/null
+if [ -f /etc/sysctl.conf ]; then
+    while IFS='=' read -r key val; do
+        case "$key" in ''|'#'*) continue ;; esac
+        key=$(echo "$key" | tr -d ' ')
+        val=$(echo "$val" | tr -d ' ')
+        [ -n "$key" ] && [ -w "/proc/sys/$key" ] && echo "$val" > "/proc/sys/$key" 2>/dev/null
+    done < /etc/sysctl.conf
+fi
+
+# --- Start services ---------------------------------------------------------
+for svc in /etc/init.d/S*; do
+    [ -x "$svc" ] && "$svc" start
+done
+
+# --- First boot --------------------------------------------------------------
+[ -x /usr/bin/nova-firstboot ] && nova-firstboot
+
+echo "NovaOS: initialization complete."

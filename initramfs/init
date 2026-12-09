@@ -1,0 +1,72 @@
+#!/bin/sh
+# NovaOS initramfs init — runs as PID 1 inside the initramfs.
+# Job: mount the real root filesystem and hand over to /sbin/init
+# via switch_root. Kernel cmdline options:
+#   root=/dev/sda2        root device (default: auto-detect)
+#   rootfstype=ext4       filesystem type (default: ext4)
+#   init=/sbin/init       init binary on the real root (default: /sbin/init)
+#   break=premount        drop to a shell before mounting root (debug)
+#   break=postmount       drop to a shell after mounting root (debug)
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+mount -t proc     proc     /proc 2>/dev/null
+mount -t sysfs    sysfs    /sys  2>/dev/null
+mount -t devtmpfs devtmpfs /dev  2>/dev/null
+mkdir -p /dev/pts
+mount -t devpts   devpts   /dev/pts -o ptmxmode=0666 2>/dev/null
+
+# --- Parse kernel command line ----------------------------------------------
+ROOTDEV=""; ROOTFS="ext4"; INIT="/sbin/init"; BREAK=""
+for opt in $(cat /proc/cmdline); do
+    case "$opt" in
+        root=*) ROOTDEV=${opt#root=} ;;
+        rootfstype=*) ROOTFS=${opt#rootfstype=} ;;
+        init=*) INIT=${opt#init=} ;;
+        break=*) BREAK=${opt#break=} ;;
+    esac
+done
+
+[ "$BREAK" = "premount" ] && { echo "NovaOS initramfs: premount shell. Type 'exit' to continue."; exec sh; }
+
+# --- Find the root device -----------------------------------------------------
+# Try the requested device first, then common disk names.
+try_mount() {
+    dev="$1"
+    [ -b "$dev" ] || return 1
+    mkdir -p /newroot
+    mount -t "$ROOTFS" "$dev" /newroot 2>/dev/null && return 0
+    # Fall back to auto-detecting the filesystem type.
+    mount "$dev" /newroot 2>/dev/null && return 0
+    return 1
+}
+
+FOUND=""
+if [ -n "$ROOTDEV" ]; then
+    try_mount "$ROOTDEV" && FOUND="$ROOTDEV"
+fi
+if [ -z "$FOUND" ]; then
+    for dev in /dev/sda2 /dev/sda1 /dev/vda2 /dev/vda1 /dev/hda2 /dev/nvme0n1p2 /dev/mmcblk0p2; do
+        try_mount "$dev" && { FOUND="$dev"; break; }
+    done
+fi
+
+if [ -z "$FOUND" ]; then
+    echo "NovaOS initramfs: could not find root filesystem."
+    echo "Available block devices:"
+    ls -l /dev/*da* /dev/vd* /dev/nvme* /dev/mmcblk* 2>/dev/null
+    echo "Dropping to emergency shell. Type 'exit' to reboot."
+    exec sh
+fi
+
+echo "NovaOS initramfs: root filesystem on $FOUND, switching..."
+
+[ "$BREAK" = "postmount" ] && { echo "NovaOS initramfs: postmount shell. Type 'exit' to continue."; exec sh; }
+
+# --- Hand over to the real init ------------------------------------------------
+mkdir -p /newroot/proc /newroot/sys /newroot/dev /newroot/run
+exec switch_root /newroot "$INIT"
+
+# If switch_root fails, stay in a shell rather than panicking silently.
+echo "NovaOS initramfs: switch_root failed, emergency shell."
+exec sh

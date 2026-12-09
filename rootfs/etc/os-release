@@ -1,0 +1,8 @@
+NAME="NovaOS"
+PRETTY_NAME="NovaOS 0.1.0 Aurora"
+ID=novaos
+ID_LIKE=linux
+VERSION="0.1.0 (Aurora)"
+VERSION_ID="0.1.0"
+HOME_URL="https://github.com/sebro2011/NovaOS-"
+BUG_REPORT_URL="https://github.com/sebro2011/NovaOS-/issues"

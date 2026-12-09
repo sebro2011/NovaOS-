@@ -1,0 +1,18 @@
+#!/bin/sh
+# NovaOS S01syslog — kernel + system logging (BusyBox syslogd/klogd)
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+case "$1" in
+    start)
+        [ -d /var/log ] || mkdir -p /var/log
+        touch /var/log/messages
+        syslogd -S
+        klogd
+        echo "NovaOS: syslog started."
+        ;;
+    stop)
+        killall syslogd klogd 2>/dev/null
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

@@ -1,0 +1,3 @@
+Welcome to NovaOS 0.1.0 (Aurora) — a tiny Linux-based operating system.
+Type 'nova-fetch' for system info, 'nova-pkg' to manage packages,
+'nova-install' to install NovaOS to a disk. See /usr/share/doc/novaos/.

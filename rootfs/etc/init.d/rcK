@@ -1,0 +1,21 @@
+#!/bin/sh
+# NovaOS rcK — shutdown sequence, run by BusyBox init on halt/reboot
+# (see /etc/inittab: "::shutdown:/etc/init.d/rcK").
+# Services are stopped in reverse start order, then filesystems unmounted.
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+echo "NovaOS: shutting down..."
+
+for svc in /etc/init.d/K*; do
+    [ -x "$svc" ] && "$svc" stop
+done
+# Fallback: also stop S* services that have no K* counterpart.
+for svc in /etc/init.d/S*; do
+    k="/etc/init.d/K$(basename "$svc" | cut -c2-)"
+    [ -x "$svc" ] && [ ! -x "$k" ] && "$svc" stop
+done
+
+sync
+umount -a -r 2>/dev/null
+echo "NovaOS: goodbye."

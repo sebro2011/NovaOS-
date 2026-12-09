@@ -1,0 +1,20 @@
+# NovaOS /etc/inittab — read by BusyBox init (PID 1)
+#
+# Format: <id>:<runlevels>:<action>:<process>
+#   sysinit  -> run once at boot, before any login prompt
+#   respawn  -> restart the process whenever it exits (getty/login)
+#   shutdown -> run at shutdown/reboot
+#   ctrlaltdel -> Ctrl+Alt+Del
+#
+# tty1 auto-logs in as root (handy for live sessions / VMs).
+# tty2-tty6 ask for a username + password (see /etc/passwd).
+
+::sysinit:/etc/init.d/rcS
+tty1::respawn:-/bin/login -f root
+tty2::respawn:/bin/login
+tty3::respawn:/bin/login
+tty4::respawn:/bin/login
+tty5::respawn:/bin/login
+tty6::respawn:/bin/login
+::shutdown:/etc/init.d/rcK
+::ctrlaltdel:/sbin/reboot

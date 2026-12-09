@@ -1,0 +1,29 @@
+#!/bin/sh
+# nova-fetch — show NovaOS logo + system information (like neofetch)
+# Pure POSIX shell + /proc; no external dependencies.
+
+OS="NovaOS"
+VER=$(grep VERSION_ID /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"')
+[ -z "$VER" ] && VER="0.1.0"
+HOST=$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null)
+KERNEL=$(uname -r 2>/dev/null)
+UPTIME=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+UP_H=$((UPTIME / 3600)); UP_M=$(( (UPTIME % 3600) / 60 ))
+MEM_T=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)
+MEM_A=$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null)
+[ -z "$MEM_A" ] && MEM_A=$(awk '/MemFree/{print $2}' /proc/meminfo 2>/dev/null)
+MEM_U=$((MEM_T - MEM_A))
+CPU=$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ *//')
+[ -z "$CPU" ] && CPU=$(grep -m1 'Processor' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ *//')
+SHELL_NAME=$(basename "${SHELL:-/bin/sh}")
+
+cat <<EOF
+        _  __
+   /\  / |/ /  NovaOS $VER (Aurora)
+  /  \/  /|  $HOST
+ / /\  / /   Kernel: $KERNEL
+/ ____  /    Uptime: ${UP_H}h ${UP_M}m
+\ \    \ \   Memory: ${MEM_U}MiB / ${MEM_T}MiB
+ \ \____\ \  CPU: $CPU
+  \______/   Shell: $SHELL_NAME
+EOF
