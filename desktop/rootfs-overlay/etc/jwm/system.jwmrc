@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!-- NOVA Desktop — JWM config (P4) — minimal, no dbus/systemd -->
+<JWM>
+    <RootMenu onroot="12" height="16" labeled="false">
+        <Program icon="terminal.png" label="Terminal">xterm</Program>
+        <Program icon="folder.png" label="Files">pcmanfm</Program>
+        <Program icon="web.png" label="Browser">dillo</Program>
+        <Separator/>
+        <Program label="Nova Fetch">xterm -e nova-fetch; read</Program>
+        <Program label="Settings">xterm -e "echo NOVA Settings; sleep 2"</Program>
+        <Separator/>
+        <Restart icon="restart.png" label="Restart JWM"/>
+        <Exit label="Logout" confirm="true" icon="exit.png"/>
+    </RootMenu>
+
+    <Tray x="0" y="-1" height="28" autohide="off">
+        <TrayButton label=" NOVA ">root:1</TrayButton>
+        <TrayButton label="Terminal">exec:xterm</TrayButton>
+        <TrayButton label="Files">exec:pcmanfm</TrayButton>
+        <Spacer width="8"/>
+        <TaskList maxwidth="400"/>
+        <Spacer/>
+        <Clock format="%H:%M  %a %d %b"><Button mask="123">exec:xterm -e cal</Button></Clock>
+        <Dock/>
+    </Tray>
+
+    <WindowStyle>
+        <Font>Sans-10:bold</Font>
+        <Width>4</Width>
+        <Height>21</Height>
+        <Active><Foreground>#e6e9f5</Foreground><Background>#16203c</Background></Active>
+        <Inactive><Foreground>#9aa7c7</Foreground><Background>#0b1020</Background></Inactive>
+    </WindowStyle>
+
+    <TaskListStyle>
+        <Font>Sans-9</Font>
+        <Active><Foreground>#ffffff</Foreground><Background>#1e3a5f</Background></Active>
+    </TaskListStyle>
+
+    <TrayStyle>
+        <Font>Sans-9</Font>
+        <Background>#0b1020</Background>
+        <Foreground>#e6e9f5</Foreground>
+    </TrayStyle>
+
+    <Desktops count="2">
+        <Desktop name="Main"/>
+        <Desktop name="Work"/>
+    </Desktops>
+
+    <Key key="F1" mask="A">exec:xterm</Key>
+    <Key key="F2" mask="A">exec:dmenu_run</Key>
+    <Key key="F4" mask="A">close</Key>
+    <Key key="Tab" mask="A">next</Key>
+    <Key key="space" mask="A">exec:pcmanfm</Key>
+
+    <StartupCommand>feh --bg-scale /usr/share/nova-desktop/wallpaper.png 2>/dev/null || xsetroot -solid "#0b1020"</StartupCommand>
+    <Background type="solid">#0b1020</Background>
+</JWM>

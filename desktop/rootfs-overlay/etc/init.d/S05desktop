@@ -1,0 +1,25 @@
+#!/bin/sh
+# NovaOS S05desktop — auto-start NOVA Desktop on tty1 if desktop installed (P4)
+# Only runs if /var/lib/nova/desktop-installed exists and we are on live session
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+case "$1" in
+    start)
+        if [ -f /var/lib/nova/desktop-installed ] && [ -f /usr/bin/nova-desktop ]; then
+            echo "NovaOS: NOVA Desktop installed — run 'nova-desktop' to start GUI (tty1)"
+            # Do not auto-start X by default (user choice). To enable auto-login:
+            # touch /var/lib/nova/desktop-autostart
+            if [ -f /var/lib/nova/desktop-autostart ]; then
+                echo "NovaOS: desktop-autostart enabled — starting GUI in 3s (Ctrl+C to cancel)"
+                sleep 3
+                # Start as nova user if possible
+                if id nova >/dev/null 2>&1; then
+                    su nova -c "nova-desktop" &
+                else
+                    nova-desktop &
+                fi
+            fi
+        fi
+        ;;
+    stop) killall Xorg 2>/dev/null; killall jwm 2>/dev/null; ;;
+    *) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
