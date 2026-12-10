@@ -86,6 +86,9 @@ docs/                     architecture, building, installing, hardware, security
 - [PC Boot Guide](docs/PC-BOOT-GUIDE.md) — Windows + Linux USB (Sinhala)
 - [Report](docs/REPORT.md) — full file pilivela + code
 - [NOVA Desktop](desktop/README.md) — desktop architecture and usage
+- [OS Build Checklist](docs/OS_BUILD_CHECKLIST.md) — 8-step AI guide mapping
+- [AI Prompt Pack](docs/AI_PROMPT_PACK.md) — copy-paste prompts for each step
+- [Calamares Guide](docs/CALAMARES_GUIDE.md) — graphic installer plan
 
 ## Roadmap
 
