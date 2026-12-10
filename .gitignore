@@ -6,9 +6,11 @@ out/
 *.tar.gz
 *.cpio.gz
 
-# Desktop full bundle cache
+# Firmware / Desktop caches
 build/desktop-debs/
 build/efi-tmp/
+build/linux-firmware/
+build/firmware-staging/
 
 # Kernel / BusyBox sources (downloaded by build scripts)
 kernel/linux-*/
