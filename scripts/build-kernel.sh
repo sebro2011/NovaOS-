@@ -12,20 +12,37 @@ KERNEL_VERSION="${1:-v6.9}"
 JOBS="${2:-$(nproc)}"
 BUILD=build
 OUT=out
-SRC="$BUILD/linux-$KERNEL_VERSION"
+VER_NOV="${KERNEL_VERSION#v}"
+SRC_CAND1="$BUILD/linux-$KERNEL_VERSION"
+SRC_CAND2="$BUILD/linux-$VER_NOV"
+SRC="$SRC_CAND1"
 URL="https://codeload.github.com/torvalds/linux/tar.gz/refs/tags/$KERNEL_VERSION"
 
 mkdir -p "$BUILD" "$OUT"
 
-if [ ! -d "$SRC" ]; then
+if [ -d "$SRC_CAND1" ]; then
+    SRC="$SRC_CAND1"
+elif [ -d "$SRC_CAND2" ]; then
+    SRC="$SRC_CAND2"
+else
     echo "==> Downloading Linux kernel $KERNEL_VERSION ..."
     echo "    $URL"
     curl -fL "$URL" -o "$BUILD/kernel.tar.gz" || wget -O "$BUILD/kernel.tar.gz" "$URL"
     echo "==> Extracting ..."
     tar xzf "$BUILD/kernel.tar.gz" -C "$BUILD"
     rm -f "$BUILD/kernel.tar.gz"
+    if [ -d "$SRC_CAND1" ]; then
+        SRC="$SRC_CAND1"
+    elif [ -d "$SRC_CAND2" ]; then
+        SRC="$SRC_CAND2"
+    else
+        SRC=$(ls -d "$BUILD"/linux-* 2>/dev/null | head -1)
+        [ -n "$SRC" ] || { echo "ERROR: kernel extract failed — no linux-* dir in $BUILD"; ls -la "$BUILD" >&2; exit 1; }
+        echo "    Detected extracted dir: $SRC"
+    fi
 fi
 
+echo "==> Using kernel source: $SRC"
 cd "$SRC"
 
 echo "==> Configuring kernel (tinyconfig + NovaOS fragment) ..."
