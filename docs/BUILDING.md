@@ -69,6 +69,7 @@ make desktop      # NOVA Desktop overlay (configs, 2M)
 make desktop-full # NOVA Desktop full X bundle (~180M, needs apt)
 make clean        # remove build/ and out/
 make distclean    # also remove out/build
+make release      # Kota 2 OTA: out/release/vX.Y.Z/ + manifest.json (needs built rootfs)
 ```
 
 See `desktop/README.md` for desktop details.
