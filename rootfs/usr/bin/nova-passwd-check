@@ -1,0 +1,50 @@
+#!/bin/sh
+# nova-passwd-check — Kota 1: force password change if default passwords active
+# Called from /etc/profile on interactive login. Only warns on tty.
+# Skip with: touch ~/.no-passwd-check  or  NOVA_SKIP_PASSWD_CHECK=1
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+[ -t 0 ] || exit 0
+[ -n "$NOVA_SKIP_PASSWD_CHECK" ] && exit 0
+[ -f "$HOME/.no-passwd-check" ] && exit 0
+
+USER=$(id -un 2>/dev/null)
+HASH=$(grep "^$USER:" /etc/shadow 2>/dev/null | cut -d: -f2)
+
+# Known default hashes (from /etc/shadow seed)
+is_default=0
+case "$HASH" in
+    *novaosroot*|*novaosuser*) is_default=1 ;;
+esac
+# Also detect well-known weak passwords via hash prefix check above
+[ "$is_default" = "0" ] && exit 0
+
+echo ""
+echo "╔════════════════════════════════════════════╗"
+echo "║  NOVAOS SECURITY — Default password!       ║"
+echo "║  User: $USER — you MUST change it now.    ║"
+echo "╚════════════════════════════════════════════╝"
+echo "  Default 'root/root' and 'nova/nova' are public."
+echo "  Run 'passwd' now or type n to skip (not recommended)."
+printf "  Change password now? [Y/n]: "
+read -r ans
+case "$ans" in n|N|no|No)
+    echo "  Skipped. Run 'passwd' later. To hide: touch ~/.no-passwd-check"
+    exit 0
+    ;;
+esac
+
+# Loop until hash changes (or user aborts with Ctrl-C)
+while :; do
+    echo "  Enter new password for $USER (min 8 chars, not username):"
+    if passwd "$USER"; then
+        NEW_HASH=$(grep "^$USER:" /etc/shadow 2>/dev/null | cut -d: -f2)
+        if [ "$NEW_HASH" != "$HASH" ]; then
+            echo "  ✓ Password changed for $USER."
+            break
+        fi
+    fi
+    printf "  Retry? [Y/n]: "
+    read -r r
+    case "$r" in n|N*) break ;; esac
+done

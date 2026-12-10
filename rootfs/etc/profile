@@ -17,3 +17,8 @@ alias grep='grep --color=auto'
 if [ -x /usr/bin/nova-fetch ] && [ ! -f ~/.nofetch ]; then
     nova-fetch
 fi
+
+# Kota 1: Enforce password change if default still active
+if [ -x /usr/bin/nova-passwd-check ] && [ -z "$NOVA_SKIP_PASSWD_CHECK" ]; then
+    /usr/bin/nova-passwd-check
+fi
