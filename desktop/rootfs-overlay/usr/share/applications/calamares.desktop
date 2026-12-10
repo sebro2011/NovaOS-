@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Install NovaOS
+Comment=Install NovaOS to disk (graphic installer)
+Exec=calamares
+Icon=system-software-install
+Terminal=false
+Type=Application
+Categories=System;
+StartupNotify=true

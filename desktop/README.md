@@ -1,6 +1,6 @@
 # NOVA Desktop — Lightweight Graphical Environment for NovaOS (P4)
 
-> **Status:** Design + minimal implementation (v0.1.0-alpha). Requires Xorg; base NovaOS remains CLI-only. Desktop is optional overlay (`make desktop`).
+> **Status:** Kota 4 complete (0.2.0-beta). Overlay 2.3M + full ~300M with X + Calamares. CLI remains default; desktop optional.
 
 ## Vision
 
@@ -73,10 +73,13 @@ nova-desktop   # start from tty1
 * **Keys:** `Alt+Tab` switch, `Alt+F4` close, `Alt+F2` run (`dmenu` if present)
 * **Logout:** Menu → Logout or `pkil` via panel
 
-## Roadmap
+## Roadmap (Kota 4 — 0.2.0)
 
 * [x] P4.0 — Design doc + JWM config + nova-desktop launcher + wallpaper
-* [ ] P4.1 — Package Xorg + JWM into rootfs (make desktop builds actual binaries, not just configs)
-* [ ] P4.2 — File manager + terminal + browser packages (pcmanfm, st, dillo)
-* [ ] P4.3 — Display manager (lightdm/slim) vs auto-login choice
-* [ ] P4.4 — Wayland (labwc) experimental
+* [x] P4.1 — Packages Xorg + JWM + bundle (make desktop-full via apt-get download + dpkg-deb -x)
+* [x] P4.2 — File manager + terminal + browser (pcmanfm, dillo, lxterminal)
+* [x] Kota4 — Calamares graphic installer + branding (settings.conf, partition/users modules, postinstall hook)
+* [x] Kota4 — LightDM optional (lightdm.conf + S06lightdm, autologin disabled)
+* [ ] P4.4 — Wayland (labwc) experimental (0.4.0)
+
+**Kota 4 quick:** `make desktop` (2M overlay, calamares config) / `make desktop-full` (~300M with X + calamares) -> `make iso` -> live: `calamares` or `Install NovaOS` icon.

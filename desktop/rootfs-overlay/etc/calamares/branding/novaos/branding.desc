@@ -1,0 +1,23 @@
+# NovaOS branding for Calamares
+componentName: novaos
+welcomeStyleCalamares: true
+windowExpands: true
+windowSize: 800px,520px
+sidebarBackground: "#0a0e1a"
+sidebarText: "#8fd3ff"
+sidebarTextSelect: "#ffcc66"
+strings:
+  productName: NovaOS Aurora
+  shortProductName: NovaOS
+  version: 0.1.3
+  shortVersion: 0.1.3
+  detail: Minimal Linux from kernel + BusyBox
+  welcomeMessage: Welcome to NovaOS installer
+  readyMessage: Ready to install — 512M /boot + / ext4 will be created
+images:
+  productLogo: "wallpaper.png"
+  productIcon: "wallpaper.png"
+slideshow: "show.qml"
+style:
+  sidebarBackground: "#0a0e1a"
+  sidebarText: "#c0d0ff"
