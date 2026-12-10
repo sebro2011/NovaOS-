@@ -1,0 +1,16 @@
+#!/bin/sh
+# S06lightdm — start LightDM display manager if installed (Kota 4)
+# Only if /usr/sbin/lightdm exists and not in live auto-login tty1 mode
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+case "$1" in
+    start)
+        if [ -x /usr/sbin/lightdm ] && [ -f /etc/lightdm/lightdm.conf ]; then
+            echo "NovaOS: Starting LightDM (display manager) ..."
+            /usr/sbin/lightdm 2>/dev/null &
+        fi
+        ;;
+    stop)
+        killall lightdm 2>/dev/null || true
+        ;;
+    *) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

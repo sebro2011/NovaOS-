@@ -58,9 +58,31 @@ Please open an issue with:
 * No suspend/hibernate.
 * Installer (`nova-install`) assumes MBR + ext4; no encryption/LVM/btrfs yet.
 
+## Bare-Metal Test Matrix (Kota 3 — help needed!)
+
+| Machine | CPU | Boot | Network | GPU FB | Sound | Reporter | Date |
+|---------|-----|------|---------|--------|-------|----------|------|
+| QEMU 8.2 BIOS | qemu64 | ✅ | e1000 ✅ | virtio-gpu ✅ | — | CI | 2026-12-09 |
+| QEMU 8.2 UEFI | qemu64 | ✅ | virtio-net ✅ | efi-fb ✅ | — | CI | 2026-12-09 |
+| Template Laptop | i5-8250U | ⬜ | iwlwifi ⬜ | i915 ⬜ | ⬜ | _you?_ | |
+| Template Desktop | R5 5600 | ⬜ | r8169 ⬜ | amdgpu ⬜ | ⬜ | _you?_ | |
+
+Copy this row, fill ✅/❌, open issue!
+
+## How to include firmware for your test
+
+```sh
+./scripts/fetch-firmware.sh         # minimal WiFi
+./scripts/fetch-firmware.sh --all   # full GPU
+make iso && make verify-iso
+# see docs/FIRMWARE.md
+```
+
 ## Roadmap
 
 * [x] 0.1.0 — CLI, verified QEMU BIOS boot
-* [ ] 0.1.1 — Bare-metal test matrix (at least 2 laptops + 1 desktop) + `make verify-iso` in CI
-* [ ] 0.2.0 — Optional firmware blobs + `nova-pkg` firmware addon
-* [ ] 0.3.0 — ARM64 + UEFI Secure Boot docs
+* [x] 0.1.1 — P0-P4 + Desktop + docs checklist
+* [x] 0.1.2 — Kota1 security + Kota2 OTA (nova-update v2)
+* [ ] 0.1.3 — Kota3 firmware addon + bare-metal matrix (this doc) + Secure Boot docs
+* [ ] 0.2.0 — Calamares installer + full desktop ISO
+* [ ] 0.3.0 — ARM64

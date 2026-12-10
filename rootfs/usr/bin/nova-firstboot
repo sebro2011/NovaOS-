@@ -42,18 +42,22 @@ EOF
     chown 1000:1000 /home/nova/WELCOME.txt 2>/dev/null
 fi
 
-# P3: Security notice if default passwords still present (check shadow hashes)
+# Kota 1 + P3: Security notice + live vs installed mode
 if grep -q 'novaosroot' /etc/shadow 2>/dev/null || grep -q 'novaosuser' /etc/shadow 2>/dev/null; then
     cat > /etc/nova-security-notice <<'EOF'
 SECURITY NOTICE: Default passwords are in use!
   root:root and nova:nova are well-known and must be changed.
-  Run: passwd && passwd nova
-  Auto-login on tty1 is enabled for live ISO convenience.
-  Installed systems should disable it: edit /etc/inittab (remove "-f root").
+  On next login you will be prompted to change (nova-passwd-check).
+  Skip with: touch ~/.no-passwd-check  or  NOVA_SKIP_PASSWD_CHECK=1
+  Installed systems: auto-login disabled (/etc/inittab.installed).
+  Live ISO: auto-login kept for convenience.
 EOF
-    echo "NovaOS: SECURITY — default passwords active! Run 'passwd' to change."
-    echo "         See /etc/nova-security-notice and /home/nova/WELCOME.txt"
+    echo "NovaOS: SECURITY — default passwords active! You will be prompted on login."
+    echo "         See /etc/nova-security-notice"
+    # Kota 1: don't mark done if insecure — re-run next boot until passwords changed
+    echo "NovaOS: First-boot will re-run until passwords are changed."
+    exit 0
 fi
 
 touch "$FLAG"
-echo "NovaOS: first-boot setup complete."
+echo "NovaOS: first-boot setup complete (secure)."

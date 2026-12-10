@@ -6,7 +6,22 @@ export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 
 user="$1"
 [ -n "$user" ] || { echo "Usage: nova-useradd <username> [password]"; exit 1; }
+echo "$user" | grep -qE '^[a-z_][a-z0-9_-]*$' || { echo "nova-useradd: invalid username (use lowercase, start with letter)"; exit 1; }
 grep -q "^$user:" /etc/passwd && { echo "nova-useradd: user '$user' already exists"; exit 1; }
+
+# Kota 1: password strength helper
+check_strength() {
+    pw="$1"; u="$2"
+    [ ${#pw} -ge 8 ] || { echo "Password too short (min 8 chars)"; return 1; }
+    [ "$pw" != "$u" ] || { echo "Password cannot be username"; return 1; }
+    case "$pw" in
+        password|12345678|qwerty|nova|root|admin) echo "Password too weak (common word)"; return 1 ;;
+    esac
+    return 0
+}
+if [ -n "$2" ]; then
+    check_strength "$2" "$user" || exit 1
+fi
 
 adduser -D -s /bin/sh -h "/home/$user" "$user" || exit 1
 mkdir -p "/home/$user"

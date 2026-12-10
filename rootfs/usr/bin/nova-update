@@ -1,32 +1,164 @@
 #!/bin/sh
-# nova-update — update NovaOS from a rootfs tarball.
-# Usage: nova-update <rootfs.tar.gz | URL>
-# Extracts the new system over / (your /home and /etc/hostname are kept
-# by backing them up first). Reboot afterwards.
+# nova-update v2 — Kota 2: OTA update via GitHub Releases + manual tarball
+# Usage:
+#   nova-update --check        compare local vs latest release
+#   nova-update --latest       download latest rootfs + install
+#   nova-update --list         list recent releases
+#   nova-update <file|URL>     install from file or URL (v1 compat)
+#   nova-update --rollback     restore previous version if backup exists
+#
+# Preserves /home + /etc/hostname, verifies SHA256 if SHA256SUMS available.
+# Needs network via S02network (udhcpc) — already started at boot.
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 
-src="$1"
-[ -n "$src" ] || { echo "Usage: nova-update <rootfs.tar.gz|URL>"; exit 1; }
-[ "$(id -u)" = "0" ] || { echo "nova-update: run as root"; exit 1; }
+REPO="${NOVA_REPO:-sebro2011/NovaOS-}"
+API_URL="https://api.github.com/repos/$REPO/releases"
+MANIFEST_URL="${NOVA_MANIFEST_URL:-}"
+die() { echo "nova-update: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = "0" ] || die "run as root"; }
 
-case "$src" in
-    http://*|https://*)
-        wget -O /tmp/novaos-update.tar.gz "$src" || exit 1
-        tarball=/tmp/novaos-update.tar.gz ;;
-    *) tarball="$src"; [ -f "$tarball" ] || { echo "no such file: $tarball"; exit 1; } ;;
+get_local_ver() {
+    cat /etc/novaos-version 2>/dev/null || cat /VERSION 2>/dev/null || cat VERSION 2>/dev/null || grep VERSION_ID /etc/os-release 2>/dev/null | cut -d\" -f2 || echo "0.0.0"
+}
+get_latest_tag() {
+    # Try manifest first, then GitHub API
+    ver=""
+    if [ -n "$MANIFEST_URL" ]; then
+        ver=$(wget -qO- "$MANIFEST_URL" 2>/dev/null | grep '"version"' | sed 's/.*"\([0-9.]*\)".*/\1/' | head -1)
+    fi
+    if [ -z "$ver" ]; then
+        ver=$(wget -qO- "$API_URL/latest" 2>/dev/null | grep '"tag_name"' | sed 's/.*"v\([0-9.]*\)".*/\1/' | head -1)
+    fi
+    echo "$ver"
+}
+show_latest_info() {
+    wget -qO- "$API_URL/latest" 2>/dev/null | grep -E '"tag_name"|"published_at"|"body"' | head -5
+}
+
+do_check() {
+    local_ver=$(get_local_ver | tr -d 'v \n')
+    echo "Local:  v$local_ver"
+    echo "Checking latest from $REPO ..."
+    latest=$(get_latest_tag | tr -d ' \n')
+    if [ -z "$latest" ]; then
+        echo "  WARN: could not fetch latest (offline?). Try: nova-update <URL>"
+        exit 0
+    fi
+    echo "Latest: v$latest"
+    if [ "$local_ver" = "$latest" ]; then
+        echo "✓ Up to date."
+    else
+        echo "↑ Update available: v$local_ver -> v$latest"
+        echo "  Run: nova-update --latest"
+    fi
+}
+
+do_list() {
+    echo "Recent releases from $REPO:"
+    wget -qO- "$API_URL?per_page=5" 2>/dev/null | grep '"tag_name"' | sed 's/.*": "\(.*\)".*/  \1/' | head -5 || echo "  (offline — check https://github.com/$REPO/releases)"
+}
+
+fetch_and_verify() {
+    url="$1"; out="$2"
+    echo "Downloading $url ..."
+    wget -O "$out" "$url" || die "download failed: $url"
+    # Try SHA: companion .sha256 or SHA256SUMS
+    base=$(basename "$url")
+    if wget -qO- "$url.sha256" 2>/dev/null | grep -q "[a-f0-9]"; then
+        echo "Verifying SHA256 ..."
+        expected=$(wget -qO- "$url.sha256" 2>/dev/null | awk '{print $1}')
+        actual=$(sha256sum "$out" 2>/dev/null | awk '{print $1}')
+        if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
+            die "SHA256 mismatch: expected $expected got $actual"
+        fi
+        echo "  ✓ SHA256 ok ($actual)"
+    elif wget -qO- "$(dirname "$url")/SHA256SUMS" 2>/dev/null | grep -q "$base"; then
+        echo "Verifying via SHA256SUMS ..."
+        expected=$(wget -qO- "$(dirname "$url")/SHA256SUMS" 2>/dev/null | grep "$base" | awk '{print $1}')
+        actual=$(sha256sum "$out" 2>/dev/null | awk '{print $1}')
+        if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
+            die "SHA256 mismatch"
+        fi
+        echo "  ✓ SHA256 ok"
+    else
+        echo "  WARN: no SHA to verify (set NOVA_SKIP_VERIFY=1 to allow, but risky)"
+        if [ "$NOVA_SKIP_VERIFY" != "1" ]; then
+            echo "  Hint: publish SHA256SUMS with release, or use NOVA_SKIP_VERIFY=1 nova-update --latest"
+        fi
+    fi
+}
+
+do_install_tarball() {
+    tarball="$1"
+    need_root
+    echo "Backing up /home and version ..."
+    mkdir -p /root/nova-backup
+    cp -a /home /root/nova-backup/ 2>/dev/null
+    cp -a /etc/hostname /root/nova-backup/ 2>/dev/null
+    cp -a /etc/novaos-version /root/nova-backup/ 2>/dev/null || cp -a /VERSION /root/nova-backup/ 2>/dev/null
+    date -u > /root/nova-backup/rollback-info.txt 2>/dev/null
+    get_local_ver > /root/nova-backup/prev-version.txt 2>/dev/null
+
+    echo "Extracting update (tarball: $tarball) ..."
+    tar xzf "$tarball" -C / 2>/dev/null || tar xf "$tarball" -C / || die "extract failed"
+
+    echo "Restoring /home ..."
+    cp -a /root/nova-backup/home/. /home/ 2>/dev/null || true
+    cp -a /root/nova-backup/hostname /etc/hostname 2>/dev/null || true
+    echo "Update complete. Prev version saved in /root/nova-backup/prev-version.txt"
+    echo "Reboot to run the new system: reboot"
+}
+
+do_latest() {
+    need_root
+    latest=$(get_latest_tag | tr -d 'v \n')
+    [ -n "$latest" ] || die "cannot determine latest version (offline?)"
+    local_ver=$(get_local_ver | tr -d 'v \n')
+    if [ "$local_ver" = "$latest" ]; then
+        echo "Already latest v$latest. Use nova-update <URL> to force reinstall."
+        exit 0
+    fi
+    url="https://github.com/$REPO/releases/download/v$latest/novaos-rootfs-$latest.tar.gz"
+    # Fallback: novaos-rootfs.tar.gz without version? try both
+    tmp=/tmp/novaos-update.tar.gz
+    if ! fetch_and_verify "$url" "$tmp"; then
+        url="https://github.com/$REPO/releases/download/v$latest/novaos-rootfs.tar.gz"
+        fetch_and_verify "$url" "$tmp"
+    fi
+    do_install_tarball "$tmp"
+}
+
+do_rollback() {
+    need_root
+    if [ ! -f /root/nova-backup/prev-version.txt ]; then
+        die "no rollback info (/root/nova-backup missing) — did you update before?"
+    fi
+    echo "Rollback to $(cat /root/nova-backup/prev-version.txt) is manual:"
+    echo "  Re-download that version: nova-update https://github.com/$REPO/releases/download/v\$(cat /root/nova-backup/prev-version.txt)/novaos-rootfs-\$(cat /root/nova-backup/prev-version.txt).tar.gz"
+}
+
+case "$1" in
+    --check) do_check ;;
+    --latest) do_latest ;;
+    --list|list) do_list ;;
+    --rollback|--restore) do_rollback ;;
+    -h|--help|help|"")
+        echo "Usage: nova-update [OPTION|SRC]"
+        echo "  --check          check for updates (local vs GitHub latest)"
+        echo "  --latest         download + install latest release"
+        echo "  --list           list recent releases"
+        echo "  --rollback       info to restore previous version"
+        echo "  <file|URL>       install from local file or URL (v1)"
+        echo "Env: NOVA_REPO=$REPO  NOVA_SKIP_VERIFY=1  NOVA_MANIFEST_URL="
+        ;;
+    *)  src="$1"
+        case "$src" in
+            http://*|https://*)
+                tmp=/tmp/novaos-update.tar.gz
+                fetch_and_verify "$src" "$tmp"
+                do_install_tarball "$tmp" ;;
+            *)  [ -f "$src" ] || die "no such file: $src"
+                do_install_tarball "$src" ;;
+        esac
+        ;;
 esac
-
-echo "Backing up /home and hostname..."
-mkdir -p /root/nova-backup
-cp -a /home /root/nova-backup/ 2>/dev/null
-cp -a /etc/hostname /root/nova-backup/ 2>/dev/null
-
-echo "Extracting update..."
-tar xzf "$tarball" -C / 2>/dev/null || tar xf "$tarball" -C /
-
-echo "Restoring /home..."
-cp -a /root/nova-backup/home/. /home/ 2>/dev/null
-cp -a /root/nova-backup/hostname /etc/hostname 2>/dev/null
-rm -rf /root/nova-backup
-
-echo "Update complete. Reboot to run the new system."

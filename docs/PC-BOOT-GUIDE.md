@@ -100,7 +100,9 @@ reboot
 | Black screen | GRUB vala `NovaOS (serial console)` try karanna; cable check |
 | Kernel missing error | `make kernel` karala `out/bzImage` hadala thiyenna ona -> `make all` complete kala da? |
 | Login enne naha | tty1 auto-login, 10 sec inna; naththam tty2-6 vala `root/root` gahanna |
-| WiFi vada karanne naha | v0.1.0 vala firmware blobs naha, Ethernet (e1000) use karanna - roadmap vala WiFi enava |
+| WiFi vada karanne naha | Kota3: `./scripts/fetch-firmware.sh && make iso` (see docs/FIRMWARE.md) — minimal 15M Intel/Atheros/Realtek |
+| Screen flicker / GPU | Kota3: `DRM_I915/AMDGPU` built-in, need `fetch-firmware.sh --all` for amdgpu/radeon firmware |
+| Secure Boot error | Must OFF (no shim yet) — BIOS > Secure Boot > Disabled. 0.1.3 docs in progress |
 
 ---
 

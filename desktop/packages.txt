@@ -38,5 +38,17 @@ xarchiver
 lxterminal
 zenity
 
+# ---- Kota 4 — Calamares + Display Manager (optional, --full only, +120M) ----
+# Uncomment to bundle graphic installer (needs Debian host with calamares):
+# calamares
+# calamares-settings-debian
+# qml-module-qtquick2
+# libqt5core5a
+# policykit-1
+
+# LightDM display manager (auto-login choice vs tty login):
+# lightdm
+# lightdm-gtk-greeter
+
 # Toolkit + deps (will be pulled as dependencies, listed for docs)
 # libX11, libgtk, libpcmanfm, libfm, etc. are auto-fetched via --print-uris

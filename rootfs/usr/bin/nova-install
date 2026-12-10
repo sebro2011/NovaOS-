@@ -67,8 +67,19 @@ else
     echo "  (see docs/INSTALLING.md for GRUB setup)"
 fi
 
+echo "==> Hardening installed system..."
+# Disable auto-login for installed system (live ISO keeps it)
+if [ -f "$MNT/etc/inittab.installed" ]; then
+    cp "$MNT/etc/inittab.installed" "$MNT/etc/inittab"
+    echo "  Auto-login disabled (installed mode)"
+fi
+# Force password change on next boot
+rm -f "$MNT/var/lib/nova/.firstboot-done" 2>/dev/null
+echo "  Password change will be required on first login"
+
 sync
 umount "$MNT/boot" 2>/dev/null
 umount "$MNT" 2>/dev/null
 echo ""
 echo "NovaOS installed to /dev/$DISK. You can now reboot into it."
+echo "SECURITY: Default passwords still active — change on first login when prompted."
