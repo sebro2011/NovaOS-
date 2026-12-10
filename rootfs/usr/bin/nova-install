@@ -23,19 +23,25 @@ read -r confirm
 MNT=/mnt/novaos-install
 mkdir -p "$MNT"
 
+# Drives fix: NVMe/mmcblk end with digit -> need p separator (nvme0n1p1)
+case "$DISK" in
+    *[0-9]) P1="/dev/${DISK}p1"; P2="/dev/${DISK}p2" ;;
+    *)      P1="/dev/${DISK}1";  P2="/dev/${DISK}2"  ;;
+esac
+
 echo "==> Partitioning /dev/$DISK (BIOS/MBR layout: 512M EFI-ish + root)..."
 # Simple MBR layout: p1 = 512M boot, p2 = rest root.
 printf 'o\nn\np\n1\n\n+512M\nn\np\n2\n\n\nw\n' | fdisk "/dev/$DISK" || exit 1
 partprobe "/dev/$DISK" 2>/dev/null; sleep 1
 
 echo "==> Formatting partitions..."
-mkfs.ext4 -F "/dev/${DISK}1" || exit 1
-mkfs.ext4 -F "/dev/${DISK}2" || exit 1
+mkfs.ext4 -F "$P1" || exit 1
+mkfs.ext4 -F "$P2" || exit 1
 
 echo "==> Mounting root partition..."
-mount "/dev/${DISK}2" "$MNT" || exit 1
+mount "$P2" "$MNT" || exit 1
 mkdir -p "$MNT/boot"
-mount "/dev/${DISK}1" "$MNT/boot" || exit 1
+mount "$P1" "$MNT/boot" || exit 1
 
 echo "==> Copying system files..."
 # Copy everything except virtual filesystems and the install mount itself.
@@ -46,8 +52,8 @@ mkdir -p "$MNT/proc" "$MNT/sys" "$MNT/dev" "$MNT/run" "$MNT/tmp" "$MNT/mnt"
 
 echo "==> Writing /etc/fstab for the installed system..."
 cat > "$MNT/etc/fstab" <<EOF
-/dev/${DISK}1 /boot ext4 defaults 0 2
-/dev/${DISK}2 / ext4 defaults 0 1
+$P1 /boot ext4 defaults 0 2
+$P2 / ext4 defaults 0 1
 proc /proc proc defaults 0 0
 sysfs /sys sysfs defaults 0 0
 devtmpfs /dev devtmpfs defaults 0 0
